@@ -34,7 +34,8 @@ import net.runelite.client.util.Text;
 	name = "Ground Item Sounds",
 	description = "Plays sounds for ground items based on your Ground Items settings.",
 	internalName = "ground-item-sounds",
-	legacyDataDirectory = "ground-item-sounds"
+	legacyDataDirectory = "ground-item-sounds",
+	tags = {"sound", "sounds", "ground", "item", "sfx", "audio"}
 )
 public class GroundItemSoundsPlugin extends Plugin
 {
@@ -74,6 +75,12 @@ public class GroundItemSoundsPlugin extends Plugin
 	private Filepath soundsDirectory;
 	private ItemList highlightedItems = new ItemList(Collections.emptyList());
 	private ItemList hiddenItems = new ItemList(Collections.emptyList());
+	private enum ItemType
+	{
+		HIGHLIGHTED,
+		HIDDEN,
+		OTHER
+	}
 
 	@Override
 	protected void startUp() throws IOException
@@ -108,14 +115,14 @@ public class GroundItemSoundsPlugin extends Plugin
 			return;
 		}
 
-		final int hiddenOrHighlighted = isHiddenOrHighlighted(name, quantity);
-		if (hiddenOrHighlighted == HIGHLIGHTED && config.highlightSound())
+		final ItemType itemType = getItemType(name, quantity);
+		if (itemType == ItemType.HIGHLIGHTED && config.highlightSound())
 		{
-			playSound(HIGHLIGHTED_SOUND_FILE, config.highlightVolume());
+			playSound(HIGHLIGHTED_SOUND_FILE, config.highlightVolume(), config.highlightSoundId());
 			return;
 		}
 
-		if (hiddenOrHighlighted == HIDDEN)
+		if (itemType == ItemType.HIDDEN)
 		{
 			return;
 		}
@@ -126,31 +133,37 @@ public class GroundItemSoundsPlugin extends Plugin
 
 		if (config.lowValueSound() && value >= groundItemsConfig.lowValuePrice() && value < groundItemsConfig.mediumValuePrice())
 		{
-			playSound(LOW_SOUND_FILE, config.lowValueVolume());
+			playSound(LOW_SOUND_FILE, config.lowValueVolume(), config.lowValueSoundId());
 		}
 		if (config.mediumValueSound() && value >= groundItemsConfig.mediumValuePrice() && value < groundItemsConfig.highValuePrice())
 		{
-			playSound(MEDIUM_SOUND_FILE, config.mediumValueVolume());
+			playSound(MEDIUM_SOUND_FILE, config.mediumValueVolume(), config.mediumValueSoundId());
 		}
 		if (config.highValueSound() && value >= groundItemsConfig.highValuePrice() && value < groundItemsConfig.insaneValuePrice())
 		{
-			playSound(HIGH_SOUND_FILE, config.highValueVolume());
+			playSound(HIGH_SOUND_FILE, config.highValueVolume(), config.highValueSoundId());
 		}
 		if (config.insaneValueSound() && value >= groundItemsConfig.insaneValuePrice())
 		{
-			playSound(INSANE_SOUND_FILE, config.insaneValueVolume());
+			playSound(INSANE_SOUND_FILE, config.insaneValueVolume(), config.insaneValueSoundId());
 		}
 	}
 
-	private void playSound(String fileName, int volume)
+	private void playSound(String fileName, int volume, int soundId)
 	{
-		try
+		if (soundId != 0)
 		{
-			audioPlayer.play(soundsDirectory.joinSegment(fileName), linearTodB(volume));
-		}
-		catch (LineUnavailableException | UnsupportedAudioFileException | IOException e)
+			client.playSoundEffect(soundId, volume);
+		} else
 		{
-			log.warn("Sound file error", e);
+			try
+			{
+				audioPlayer.play(soundsDirectory.joinSegment(fileName), linearTodB(volume));
+			}
+			catch (LineUnavailableException | UnsupportedAudioFileException | IOException e)
+			{
+				log.warn("Sound file error", e);
+			}
 		}
 	}
 
@@ -217,33 +230,21 @@ public class GroundItemSoundsPlugin extends Plugin
 		hiddenItems = new ItemList(Text.fromCSV(groundItemsConfig.getHiddenItems()));
 	}
 
-	private static final int NONE = 0;
-	private static final int HIGHLIGHTED = 1;
-	private static final int HIDDEN = 2;
-
-	private int isHiddenOrHighlighted(String name, int quantity)
+	private ItemType getItemType(String name, int quantity)
 	{
 		int hl = highlightedItems.matches(name, quantity);
-		if (hl == ItemList.EXACT)
-		{
-			return HIGHLIGHTED;
-		}
-
 		int hi = hiddenItems.matches(name, quantity);
-		if (hi == ItemList.EXACT)
+
+		if (hl == ItemList.EXACT || hl == ItemList.WILDCARD)
 		{
-			return HIDDEN;
+			return ItemType.HIGHLIGHTED;
 		}
 
-		if (hl == ItemList.WILDCARD)
+		if (hi == ItemList.EXACT || hi == ItemList.WILDCARD)
 		{
-			return HIGHLIGHTED;
-		}
-		if (hi == ItemList.WILDCARD)
-		{
-			return HIDDEN;
+			return ItemType.HIDDEN;
 		}
 
-		return NONE;
+		return ItemType.OTHER;
 	}
 }
