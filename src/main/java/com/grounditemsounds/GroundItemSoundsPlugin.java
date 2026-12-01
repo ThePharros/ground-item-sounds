@@ -35,7 +35,7 @@ import net.runelite.client.util.Text;
 	description = "Plays sounds for ground items based on your Ground Items settings.",
 	internalName = "ground-item-sounds",
 	legacyDataDirectory = "ground-item-sounds",
-	tags = {"sound", "sounds", "ground", "item", "sfx", "audio"}
+	tags = {"sound", "sounds", "ground", "item", "sfx", "audio", "drop", "loot", "notification"}
 )
 public class GroundItemSoundsPlugin extends Plugin
 {
